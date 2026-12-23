@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,nosnippet,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; worker-src blob:">
+<link rel="icon" href="data:,"><title>设备看板 · 共享预览</title>
+<style id="base">
+body{margin:0;font:16px system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:#123953;background:#f7fbfe}
+#init{min-height:100vh;display:grid;place-content:center;justify-items:center;padding-inline:24px;text-align:center}
+h1{font-size:24px;margin:0 0 12px}p{margin:0 0 18px;color:#456579;line-height:1.7}
+progress{accent-color:#007eae;width:180px;height:6px}button{padding:.7em 1.5em;border:0;border-radius:6px;background:#086a99;color:#fff;cursor:pointer;font-size:16px}
+#init{background:radial-gradient(ellipse,#fff,#e8f4fb)}
+form{width:min(340px,76vw);background:white;border:1px solid #cde3f1;box-shadow:0 10px 45px #20567914;padding:32px 24px;border-radius:14px;text-align:left}
+small{color:#047c9d;font-weight:650;letter-spacing:2px}h1{margin:7px 0 25px}
+input,button{box-sizing:border-box;width:100%;padding:13px;border-radius:6px;font-size:16px}
+input{border:1px solid #b6cfdc;margin:9px 0 16px;color:#15405b}
+button:disabled{opacity:.6}p{margin:13px 0 0;font-size:14px;min-height:22px;color:#9e3449}
+</style></head>
+<body>
+<div id="init"><form id="entry"><small>内部预览</small><h1>炉群数字孪生看板</h1>
+<label for="pw">访问密码</label><input id="pw" type="password" required autocomplete="off" placeholder="请输入访问密码" autofocus maxlength="128">
+<button type="submit">进入看板</button><p id="status" role="status"></p><noscript>请开启 JavaScript。</noscript></form></div>
+<script>
+if(location.hash&&!/^#(overview|furnace\/\d+)$/.test(location.hash))history.replaceState(null,'',location.pathname);
+const form=document.getElementById('entry'),field=document.getElementById('pw'),btn=form.querySelector('button'),message=document.getElementById('status');
+form.addEventListener('submit',async event=>{
+ event.preventDefault();if(btn.disabled)return;
+ if(!crypto.subtle||!globalThis.DecompressionStream){message.textContent='请使用新版浏览器打开。';return}
+ btn.disabled=true;message.textContent='';btn.textContent='正在验证…';
+ function reset(text){btn.disabled=false;btn.textContent='进入看板';message.textContent=text;field.select()}
+ const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ let key;
+ try{
+ const source=await crypto.subtle.importKey('raw',new TextEncoder().encode(field.value.trim()),'PBKDF2',false,['deriveKey']);
+ key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:decode('+CSY5Kknadu3qT9v6sGwcA=='),iterations:600000,hash:'SHA-256'},source,{name:'AES-GCM',length:256},false,['decrypt']);
+ await crypto.subtle.decrypt({name:'AES-GCM',iv:decode('/ZiisdX2NAhCx6mm')},key,decode('9rIEpjcUVwvDiHSgmMA2qw=='));
+ }catch{reset('密码不正确，请重新输入。');return}
+ field.value='';btn.textContent='正在加载全景…';
+const te=new TextEncoder(),td=new TextDecoder();
+async function unseal(path){
+ if(!/^data\/[a-z0-9]+\.bin$/.test(path))throw Error('invalid path');
+ const res=await fetch('./'+path,{credentials:'omit',referrerPolicy:'no-referrer'});
+ if(!res.ok)throw Error('resource unavailable');
+ const bytes=new Uint8Array(await res.arrayBuffer());
+ const result=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:te.encode(path)},key,bytes.subarray(12)));
+ if(result[0]===0)return result.buffer.slice(1);
+ return new Response(new Blob([result.subarray(1)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}
+const imageMap=new Map(),pending=new WeakMap();
+function image(path){
+ if(!imageMap.has(path))imageMap.set(path,unseal(path).then(data=>URL.createObjectURL(new Blob([data],{type:new Uint8Array(data)[0]===137?'image/png':'image/jpeg'}))).catch(e=>{imageMap.delete(path);throw e}));
+ return imageMap.get(path)
+}
+try{
+ const [payload,hero]=await Promise.all([unseal('data/panel.bin'),image('data/p1k.bin')]);
+ const {urls,css,js,body,title}=JSON.parse(td.decode(payload));
+ urls['view1.jpg']=hero;
+ window.ASSETS=urls;
+ window.readModel=unseal;
+ window.mountAsset=async function(el,path){
+   pending.set(el,path);
+   try{const src=await image(path);if(pending.get(el)===path)el.src=src}
+   catch(e){if(pending.get(el)===path)el.alt='加载失败，请重新进入详情页'}
+ };
+ document.title=title;document.getElementById('base').textContent=css;
+ document.body.innerHTML=body;
+ const script=document.createElement('script');script.textContent=js;document.body.appendChild(script)
+ }catch{reset('加载失败，请检查网络后重试。')}
+})
+</script></body></html>
