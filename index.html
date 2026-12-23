@@ -35,7 +35,7 @@ form.addEventListener('submit',async event=>{
  try{
  const source=await crypto.subtle.importKey('raw',new TextEncoder().encode(field.value.trim()),'PBKDF2',false,['deriveKey']);
  key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:decode('+CSY5Kknadu3qT9v6sGwcA=='),iterations:600000,hash:'SHA-256'},source,{name:'AES-GCM',length:256},false,['decrypt']);
- await crypto.subtle.decrypt({name:'AES-GCM',iv:decode('/ZiisdX2NAhCx6mm')},key,decode('9rIEpjcUVwvDiHSgmMA2qw=='));
+ await crypto.subtle.decrypt({name:'AES-GCM',iv:decode('aMt8VCcLKcyIqlmK')},key,decode('QXhLN8p7GYKehpjuVScAwA=='));
  }catch{reset('密码不正确，请重新输入。');return}
  field.value='';btn.textContent='正在加载全景…';
 const te=new TextEncoder(),td=new TextDecoder();
@@ -54,7 +54,7 @@ function image(path){
  return imageMap.get(path)
 }
 try{
- const [payload,hero]=await Promise.all([unseal('data/panel.bin'),image('data/p1k.bin')]);
+ const [payload,hero]=await Promise.all([unseal('data/unit2.bin'),image('data/p1k.bin')]);
  const {urls,css,js,body,title}=JSON.parse(td.decode(payload));
  urls['view1.jpg']=hero;
  window.ASSETS=urls;
